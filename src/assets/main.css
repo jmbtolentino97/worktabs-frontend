@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+
+@import './font/lato.css';
+@import './font/open-sans.css';
+@import './font/material-symbols-outlined.css';
+
+@config '../../tailwind.config.js';
