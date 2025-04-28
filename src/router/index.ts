@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Layout from '@/layouts/AppLayout.vue'
+import LoginPage from '@/pages/LoginPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import ScreenshotsPage from '@/pages/ScreenshotsPage.vue'
 import ReportsPage from '@/pages/ReportsPage.vue'
@@ -8,11 +9,11 @@ import ManagePage from '@/pages/ManagePage.vue'
 
 const routes = [
   {
-    path: '/', // parent route
-    component: Layout, // renders the layout with header & sidebar
+    path: '/',
+    component: Layout,
     children: [
-      // nested routes rendered in Layout's router-view
-      { path: '', name: 'Dashboard', component: DashboardPage },
+      { path: 'login', name: 'Login', component: LoginPage },
+      { path: 'dashboard', name: 'Dashboard', component: DashboardPage },
       { path: 'screenshots', name: 'Screenshots', component: ScreenshotsPage },
       { path: 'reports', name: 'Reports', component: ReportsPage },
       { path: 'timesheets', name: 'Timesheets', component: TimesheetsPage },
