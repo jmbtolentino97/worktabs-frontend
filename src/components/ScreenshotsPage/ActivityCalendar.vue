@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { getActiveDays } from '@/services/api/screenshot'
 
-const currentDate = ref(new Date())
-const selectedDate = ref<Date | null>(null)
+onMounted(() => {
+  loadActiveDays()
+})
 
+const loading = ref(false)
+const selectedDate = defineModel<Date>()
+const currentDate = ref(selectedDate.value!)
 const currentYear = computed(() => currentDate.value.getFullYear())
 const currentMonth = computed(() => currentDate.value.getMonth())
-
 const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const activeDays = ref<Date[]>([])
 
 const daysInMonth = computed(() => {
   const year = currentYear.value
@@ -27,23 +32,48 @@ function prevMonth() {
   const date = new Date(currentDate.value)
   date.setMonth(date.getMonth() - 1)
   currentDate.value = date
+  loadActiveDays()
 }
 
 function nextMonth() {
   const date = new Date(currentDate.value)
   date.setMonth(date.getMonth() + 1)
   currentDate.value = date
+  loadActiveDays()
 }
 
 function selectDate(day: number) {
+  if (loading.value) return
+
   selectedDate.value = new Date(currentYear.value, currentMonth.value, day)
-  console.log('Selected Date:', selectedDate.value)
+}
+
+function isDayActive(day: number) {
+  const date = new Date(currentYear.value, currentMonth.value, day)
+  return activeDays.value.some(
+    (activeDay) =>
+      activeDay.getFullYear() === date.getFullYear() &&
+      activeDay.getMonth() === date.getMonth() &&
+      activeDay.getDate() === date.getDate(),
+  )
+}
+
+async function loadActiveDays() {
+  loading.value = true
+  const startDate = new Date(currentYear.value, currentMonth.value, 1, 0, 0, 0, 0)
+  const endDate = new Date(currentYear.value, currentMonth.value + 1, 0, 23, 59, 59, 999)
+  activeDays.value = await getActiveDays(startDate, endDate)
+  loading.value = false
 }
 </script>
 
 <template>
-  <div class="flex justify-between items-center mb-4">
-    <h2 class="text-lg font-semibold text-neutral-800">Activity Calendar</h2>
+  <div
+    class="flex justify-between items-center mb-4"
+    :class="{ 'pointer-events-none opacity-40': loading }"
+  >
+    <h2 v-if="loading" class="text-lg font-semibold text-neutral-800">Loading...</h2>
+    <h2 v-else class="text-lg font-semibold text-neutral-800">Activity Calendar</h2>
     <div class="flex space-x-2">
       <button @click="prevMonth" class="p-1 rounded hover:bg-neutral-100">
         <span class="material-symbols-outlined">chevron_left</span>
@@ -65,16 +95,20 @@ function selectDate(day: number) {
     ></div>
 
     <template v-for="day in daysInMonth" :key="day">
-      <div v-if="day % 2 == 0" @click="selectDate(day)" class="text-center py-2">
-        {{ day }}
-      </div>
       <div
-        v-else
         @click="selectDate(day)"
-        class="text-center py-2 bg-primary-100 rounded-full relative"
+        class="text-center py-2 cursor-pointer rounded-full"
+        :class="{
+          'bg-primary-100 relative': isDayActive(day),
+          'bg-primary-500 text-white':
+            selectedDate?.getFullYear() == currentYear &&
+            selectedDate?.getMonth() == currentMonth &&
+            selectedDate?.getDate() == day,
+        }"
       >
         {{ day }}
         <span
+          v-if="isDayActive(day)"
           class="absolute bottom-1 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-primary-500 rounded-full"
         ></span>
       </div>

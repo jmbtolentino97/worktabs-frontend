@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { ref, computed, onBeforeMount } from 'vue'
+import { ref, computed, watch, onBeforeMount } from 'vue'
 import ActivityCalendar from '@/components/ScreenshotsPage/ActivityCalendar.vue'
 import AppDropdown from '@/components/AppDropdown.vue'
 import GroupedDropdown from '@/components/GroupedDropdown.vue'
 import { getProjects } from '@/services/api/project'
 import type { Project, User } from '@/../types'
 import { useUserStore } from '@/stores/user'
+import { formatDate } from '@/utils/date'
 
 onBeforeMount(async () => {
-  projects.value = await getProjects()
+  await loadProjects()
 })
 
 const userStore = useUserStore()
-
 const users = ref<User[]>([userStore.getUser()!])
 const currentUser = ref(userStore.getUser()!.id)
 const userDropdown = computed(() =>
@@ -23,8 +23,79 @@ const projects = ref<Project[]>([])
 const currentProject = ref<number | null>(-1)
 const projectDropdown = computed(() => [
   { name: 'All Projects', value: -1 },
-  ...projects.value.map((project) => ({ name: project.name, value: project.id })),
+  ...projects.value
+    .filter((project) => project.tasks && project.tasks.length)
+    .map((project) => ({ name: project.name, value: project.id })),
 ])
+
+const currentTask = ref<number | null>(-1)
+const taskDropdown = computed(() => {
+  const selectedProject = currentProject.value
+  return [
+    { category: null, values: [{ name: 'All Tasks', value: -1 }] },
+    ...projects.value.reduce(
+      (result: { category: string; values: { name: string; value: number }[] }[], project) => {
+        if (selectedProject != null && selectedProject != -1 && selectedProject != project.id) {
+          return result
+        }
+
+        if (project.tasks && project.tasks.length) {
+          result.push({
+            category: project.name,
+            values: project.tasks?.map((task) => ({ name: task.name, value: task.id })),
+          })
+        }
+
+        return result
+      },
+      [] as { category: string; values: { name: string; value: number }[] }[],
+    ),
+  ]
+})
+
+const currentDate = ref(new Date())
+currentDate.value.setDate(8)
+
+watch(currentProject, () => (currentTask.value = -1))
+watch(currentDate, async () => await loadProjects())
+
+async function loadProjects() {
+  projects.value = []
+  projects.value = await getProjects({
+    params: {
+      include: ['tasks'],
+      includeFilter: {
+        tasks: {
+          date: {
+            from: formatDate(
+              new Date(
+                currentDate.value.getFullYear(),
+                currentDate.value.getMonth(),
+                currentDate.value.getDate(),
+                0,
+                0,
+                0,
+                0,
+              ),
+            ),
+            to: formatDate(
+              new Date(
+                currentDate.value.getFullYear(),
+                currentDate.value.getMonth(),
+                currentDate.value.getDate(),
+                23,
+                59,
+                59,
+                59,
+              ),
+            ),
+          },
+          active: 1,
+        },
+      },
+    },
+  })
+}
 </script>
 
 <template>
@@ -41,24 +112,21 @@ const projectDropdown = computed(() => [
     </div>
     <div>
       <label class="block text-sm font-medium text-neutral-700 mb-1">Task</label>
-      <GroupedDropdown />
+      <GroupedDropdown v-model="currentTask" :options="taskDropdown" name="Task" />
     </div>
     <div class="md:col-span-3 lg:col-span-1">
-      <label class="block text-sm font-medium text-neutral-700 mb-1">Date</label>
-      <div class="relative">
-        <div
-          class="bg-neutral-50 border border-neutral-200 rounded-md px-3 py-2 cursor-pointer flex items-center justify-between"
-          id="date-selector"
-        >
-          <span>May 15, 2023</span>
-          <span class="material-symbols-outlined text-neutral-500">calendar_month</span>
-        </div>
-      </div>
+      <label class="block text-sm font-medium text-neutral-700 mb-1">&nbsp;</label>
+      <button
+        class="w-full bg-primary-600 hover:bg-primary-700 text-white font-medium py-2 px-4 rounded-md transition-colors duration-200 flex items-center justify-center cursor-pointer"
+      >
+        <span class="material-symbols-outlined mr-2 text-sm"> filter_alt </span>
+        Apply Filter
+      </button>
     </div>
   </div>
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
     <div class="lg:col-span-2 bg-white rounded-lg shadow-sm p-5">
-      <ActivityCalendar />
+      <ActivityCalendar v-model="currentDate" />
     </div>
     <div class="bg-white rounded-lg shadow-sm p-5">
       <h2 class="text-lg font-semibold text-neutral-800 mb-4">Activity Summary</h2>

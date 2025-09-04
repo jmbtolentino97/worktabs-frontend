@@ -8,5 +8,12 @@ export type Project = {
   id: number
   name: string
   description: string
-  created_by: number
+  tasks: Task[] | null
+}
+
+export type Task = {
+  id: number
+  project_id: number
+  name: string
+  description: string
 }
